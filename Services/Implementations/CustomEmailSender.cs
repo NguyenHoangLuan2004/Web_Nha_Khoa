@@ -59,5 +59,18 @@ namespace MyMvcApp.Services.Implementations
             ";
             await SendEmailAsync(email, subject, message);
         }
+
+        public async Task SendPasswordResetCodeAsync(ApplicationUser user, string email, string resetCode)
+        {
+            var subject = "Ma dat lai mat khau";
+            var message = $@"
+                <p>Xin chao {user.FullName},</p>
+                <p>Ban da yeu cau dat lai mat khau cho tai khoan cua minh.</p>
+                <p>Ma xac minh cua ban la: <strong>{resetCode}</strong></p>
+                <p>Neu ban khong thuc hien yeu cau nay, vui long bo qua email.</p>
+                <p>Tran trong,<br>Doi ngu Nha Khoa 3B</p>
+            ";
+            await SendEmailAsync(email, subject, message);
+        }
     }
 }

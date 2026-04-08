@@ -546,6 +546,46 @@
                 }, 500);
             }
         }
+        function simulatePaymentSuccess() {
+            if (!currentOrderId) {
+                alert('KhÃ´ng cÃ³ giao dá»‹ch nÃ o Ä‘á»ƒ mÃ´ phá»ng');
+                return;
+            }
+
+            if (!confirm('MÃ´ phá»ng thanh toÃ¡n thÃ nh cÃ´ng cho Ä‘Æ¡n hÃ ng: ' + currentOrderId + '?')) {
+                return;
+            }
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            fetch('@Url.Action("SimulateMoMoSuccess")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `orderId=${encodeURIComponent(currentOrderId)}&__RequestVerificationToken=${encodeURIComponent(token)}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('qrModal'));
+                    if (modal) {
+                        modal.hide();
+                    }
+
+                    setTimeout(() => {
+                        alert('MÃ´ phá»ng thanh toÃ¡n thÃ nh cÃ´ng! Trang sáº½ Ä‘Æ°á»£c táº£i láº¡i Ä‘á»ƒ cáº­p nháº­t tráº¡ng thÃ¡i.');
+                        location.reload();
+                    }, 500);
+                } else {
+                    alert('Lá»—i: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('CÃ³ lá»—i xáº£y ra khi mÃ´ phá»ng thanh toÃ¡n thÃ nh cÃ´ng');
+            });
+        }
     </script>
 
     <!-- Thêm thư viện QRCode.js -->

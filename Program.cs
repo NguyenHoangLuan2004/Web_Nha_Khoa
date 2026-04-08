@@ -28,9 +28,9 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => {
     options.Password.RequiredLength = 8;
 
     // Cấu hình Lockout
-    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromHours(24);
-    options.Lockout.MaxFailedAccessAttempts = 5;
-    options.Lockout.AllowedForNewUsers = true;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.Zero;
+    options.Lockout.MaxFailedAccessAttempts = int.MaxValue;
+    options.Lockout.AllowedForNewUsers = false;
 })
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
@@ -74,6 +74,8 @@ builder.Services.AddScoped<IMoMoService, MoMoService>();
 builder.Services.AddHttpClient();
 
 var app = builder.Build();
+
+await DemoDataSeeder.EnsureSeededAsync(app.Services);
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

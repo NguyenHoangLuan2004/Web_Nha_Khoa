@@ -54,6 +54,7 @@
                                         </td>
                                         <td>@string.Join(", ", user.RoleNames)</td>
                                         <td>
+                                            <div class="btn-group" role="group">
                                                 <a href="@Url.Action("EditUser", "Admin", new { id = user.Id })"
                                                    class="btn btn-sm btn-primary" title="Chỉnh sửa">
                                                     <i class="fas fa-edit"></i>

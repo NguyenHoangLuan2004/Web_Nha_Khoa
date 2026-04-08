@@ -72,18 +72,3 @@ namespace MyMvcApp.Areas.Admin.Controllers
         }
     }
 }
-                .Select(g => new StaffReportViewModel
-                {
-                    StaffName = g.Key,
-                    TotalActivities = g.Count(),
-                    LastActivity = g.Max(a => a.Time)
-                })
-                .OrderByDescending(s => s.TotalActivities)
-                .ToList();
-
-            ViewBag.StartDate = startDate;
-            ViewBag.EndDate = endDate;
-            return View(staffData);
-        }
-    }
-} 

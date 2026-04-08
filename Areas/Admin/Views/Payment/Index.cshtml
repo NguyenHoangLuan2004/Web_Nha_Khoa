@@ -54,6 +54,7 @@
 
             <div class="card">
                 <div class="card-body">
+                    @Html.AntiForgeryToken()
                     @if (Model.Any())
                     {
                         <div class="table-responsive">
@@ -97,7 +98,7 @@
                                                     <button type="button" class="btn btn-sm btn-success" onclick="createCashPayment(@item.Id, '@item.Patient.FullName', @item.Service.Price)">
                                                         <i class="fas fa-money-bill-wave"></i> Tiền mặt
                                                     </button>
-                                                    <a asp-action="PaymentDetails" asp-route-appointmentId="@item.Id" class="btn btn-sm btn-outline-secondary">
+                                                    <a asp-action="PaymentDetailsForAppointment" asp-route-appointmentId="@item.Id" class="btn btn-sm btn-outline-secondary">
                                                         <i class="fas fa-eye"></i> Chi tiết
                                                     </a>
                                                 </div>
@@ -204,7 +205,7 @@
                 pageLength: 25,
                 responsive: true,
                 lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'Tất cả']],
-                dom: '<"row mb-3"<"col-md-6"l><"col-md-6"f>>t<"row mt-3"<"col-md-6"i><"col-md-6"p>>\'
+                dom: '<"row mb-3"<"col-md-6"l><"col-md-6"f>>t<"row mt-3"<"col-md-6"i><"col-md-6"p>>'
             });
         });
 
@@ -599,6 +600,47 @@
             .catch(error => {
                 console.error('Error:', error);
                 alert('Có lỗi xảy ra khi tạo thanh toán tiền mặt');
+            });
+        }
+        // Override demo behavior to persist simulated MoMo success in DB.
+        function simulatePaymentSuccess() {
+            if (!currentOrderId) {
+                alert('KhÃ´ng cÃ³ giao dá»‹ch nÃ o Ä‘á»ƒ mÃ´ phá»ng');
+                return;
+            }
+
+            if (!confirm('MÃ´ phá»ng thanh toÃ¡n thÃ nh cÃ´ng cho Ä‘Æ¡n hÃ ng: ' + currentOrderId + '?')) {
+                return;
+            }
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            fetch('@Url.Action("SimulateMoMoSuccess")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `orderId=${encodeURIComponent(currentOrderId)}&__RequestVerificationToken=${encodeURIComponent(token)}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('qrModal'));
+                    if (modal) {
+                        modal.hide();
+                    }
+
+                    setTimeout(() => {
+                        alert('MÃ´ phá»ng thanh toÃ¡n thÃ nh cÃ´ng! Trang sáº½ Ä‘Æ°á»£c táº£i láº¡i Ä‘á»ƒ cáº­p nháº­t tráº¡ng thÃ¡i.');
+                        location.reload();
+                    }, 500);
+                } else {
+                    alert('Lá»—i: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('CÃ³ lá»—i xáº£y ra khi mÃ´ phá»ng thanh toÃ¡n thÃ nh cÃ´ng');
             });
         }
     </script>

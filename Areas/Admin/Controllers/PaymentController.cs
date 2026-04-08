@@ -321,7 +321,7 @@ namespace MyMvcApp.Areas.Admin.Controllers
                 .FirstOrDefaultAsync(pt => pt.AppointmentId == appointmentId);
 
             ViewBag.ExistingTransaction = existingTransaction;
-            return View(appointment);
+            return View("PaymentDetails", appointment);
         }
 
         // Tạo thanh toán MoMo
@@ -428,6 +428,57 @@ namespace MyMvcApp.Areas.Admin.Controllers
             {
                 _logger.LogError(ex, "Lỗi khi tạo thanh toán tiền mặt");
                 return Json(new { success = false, message = "Có lỗi xảy ra khi tạo thanh toán" });
+            }
+        }
+
+        [HttpPost("SimulateMoMoSuccess")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SimulateMoMoSuccess(string orderId)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(orderId))
+                {
+                    return Json(new { success = false, message = "Thiếu mã đơn hàng" });
+                }
+
+                var transaction = await _momoService.GetPaymentTransactionAsync(orderId);
+                if (transaction == null)
+                {
+                    return Json(new { success = false, message = "Không tìm thấy giao dịch" });
+                }
+
+                var updated = await _momoService.UpdatePaymentStatusAsync(
+                    orderId,
+                    "Success",
+                    $"SIM_{DateTime.Now:yyyyMMddHHmmss}"
+                );
+
+                if (!updated)
+                {
+                    return Json(new { success = false, message = "Không thể cập nhật trạng thái thanh toán" });
+                }
+
+                var currentUser = await _userService.GetCurrentUserAsync(User);
+                if (currentUser != null)
+                {
+                    var activity = new Activity
+                    {
+                        Time = DateTime.Now,
+                        Description = $"Mô phỏng thanh toán MoMo thành công cho lịch hẹn #{transaction.AppointmentId}",
+                        UserId = currentUser.Id,
+                        User = currentUser
+                    };
+                    _context.Activities.Add(activity);
+                    await _context.SaveChangesAsync();
+                }
+
+                return Json(new { success = true, message = "Đã cập nhật trạng thái thanh toán thành công" });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Lỗi khi mô phỏng thanh toán MoMo thành công");
+                return Json(new { success = false, message = "Có lỗi xảy ra khi cập nhật trạng thái thanh toán" });
             }
         }
 

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using MyMvcApp.ViewModels;
 using Microsoft.AspNetCore.Authorization;
@@ -58,7 +58,6 @@ namespace MyMvcApp.Areas.Admin.Controllers
 
                 if (result.Succeeded)
                 {
-                    // Assign role based on user type
                     await _userManager.AddToRoleAsync(user, model.Role);
                     return RedirectToAction("Index", "Admin");
                 }
@@ -88,42 +87,34 @@ namespace MyMvcApp.Areas.Admin.Controllers
                 {
                     var user = await _userManager.FindByEmailAsync(model.Email);
 
-                    // 1. Pre-check if the user is already locked out.
-                    if (user != null && await _userManager.IsLockedOutAsync(user))
+                    if (user != null)
                     {
-                        _logger.LogWarning($"Login attempt for an already locked out account: {model.Email}");
-                        ModelState.AddModelError(string.Empty, "Tài khoản này hiện đang bị khóa. Vui lòng thử lại sau 24 giờ.");
-                        return View(model);
+                        await _userManager.ResetAccessFailedCountAsync(user);
+                        await _userManager.SetLockoutEndDateAsync(user, null);
                     }
 
-                    // 2. Attempt to sign in.
-                    var result = await _signInManager.PasswordSignInAsync(model.Email, model.Password, model.RememberMe, lockoutOnFailure: true);
+                    var result = await _signInManager.PasswordSignInAsync(model.Email, model.Password, model.RememberMe, lockoutOnFailure: false);
 
                     if (result.Succeeded)
                     {
-                        // This should be the same user object from before.
                         var successfulUser = user ?? await _userManager.FindByEmailAsync(model.Email);
                         if (successfulUser == null)
                         {
-                            // This is an edge case and should not happen.
                             ModelState.AddModelError(string.Empty, "Tài khoản không tồn tại.");
                             _logger.LogWarning($"Login succeeded but user not found: {model.Email}");
                             return View(model);
                         }
 
-                        // 3. Reset access failed count on successful login.
                         await _userManager.ResetAccessFailedCountAsync(successfulUser);
 
-                        // 4. Check if user is active (original logic).
                         if (!successfulUser.IsActive)
                         {
                             ModelState.AddModelError(string.Empty, "Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.");
                             _logger.LogWarning($"Login attempt with inactive user: {model.Email}");
-                            await _signInManager.SignOutAsync(); // Sign out immediately.
+                            await _signInManager.SignOutAsync();
                             return View(model);
                         }
 
-                        // 5. Redirect based on role (original logic).
                         if (await _userManager.IsInRoleAsync(successfulUser, "Admin"))
                         {
                             _logger.LogInformation($"Admin user logged in: {model.Email}");
@@ -138,29 +129,13 @@ namespace MyMvcApp.Areas.Admin.Controllers
                         return RedirectToAction("Index", "Home");
                     }
 
-                    if (result.IsLockedOut)
+                    if (user != null)
                     {
-                        // This handles the case where the user is locked out on THIS attempt.
-                        _logger.LogWarning($"User account just locked out: {model.Email}");
-                        ModelState.AddModelError(string.Empty, "Tài khoản của bạn đã bị khóa trong 24 giờ do nhập sai mật khẩu quá nhiều lần.");
+                        await _userManager.ResetAccessFailedCountAsync(user);
                     }
-                    else
-                    {
-                        // Failed attempt, but not locked out yet.
-                        if (user != null)
-                        {
-                            var failedAttempts = await _userManager.GetAccessFailedCountAsync(user);
-                            var maxAttempts = _userManager.Options.Lockout.MaxFailedAccessAttempts;
-                            var remainingAttempts = maxAttempts - failedAttempts;
-                            ModelState.AddModelError(string.Empty, $"Email hoặc mật khẩu không đúng. Bạn còn {remainingAttempts} lần thử trước khi tài khoản bị khóa.");
-                        }
-                        else
-                        {
-                            // User not found.
-                            ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không đúng.");
-                        }
-                        _logger.LogWarning($"Failed login attempt for: {model.Email}");
-                    }
+
+                    ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không đúng.");
+                    _logger.LogWarning($"Failed login attempt for: {model.Email}");
                 }
                 catch (Exception ex)
                 {
@@ -174,16 +149,13 @@ namespace MyMvcApp.Areas.Admin.Controllers
         [HttpPost]
         public async Task<IActionResult> Logout()
         {
-            // Clear the existing external cookie
             await _signInManager.SignOutAsync();
 
-            // Clear all cookies
             foreach (var cookie in Request.Cookies.Keys)
             {
                 Response.Cookies.Delete(cookie);
             }
 
-            // Clear session
             HttpContext.Session.Clear();
 
             return RedirectToAction("Login");
@@ -297,7 +269,6 @@ namespace MyMvcApp.Areas.Admin.Controllers
         [HttpGet]
         public IActionResult Settings()
         {
-            // In a real application, you would load user settings from database
             var model = new SettingsViewModel();
             return View(model);
         }
@@ -311,7 +282,6 @@ namespace MyMvcApp.Areas.Admin.Controllers
                 return View(model);
             }
 
-            // In a real application, you would save settings to database
             TempData["SuccessMessage"] = "Cài đặt đã được lưu thành công.";
             return RedirectToAction(nameof(Settings));
         }
@@ -322,38 +292,12 @@ namespace MyMvcApp.Areas.Admin.Controllers
             return View();
         }
 
-
         [HttpGet]
         [AllowAnonymous]
-        public async Task<IActionResult> CheckLockoutStatus(string email)
+        public IActionResult CheckLockoutStatus(string email)
         {
-            if (string.IsNullOrEmpty(email))
-            {
-                return Json(new { isLocked = false });
-            }
-
-            var user = await _userManager.FindByEmailAsync(email);
-            if (user == null)
-            {
-                // Để bảo mật, không tiết lộ tài khoản không tồn tại
-                return Json(new { isLocked = false });
-            }
-
-            if (await _userManager.IsLockedOutAsync(user))
-            {
-                var lockoutEnd = await _userManager.GetLockoutEndDateAsync(user);
-                // Chuyển sang giờ địa phương và định dạng cho thân thiện
-                var localLockoutEnd = lockoutEnd?.ToLocalTime();
-                return Json(new
-                {
-                    isLocked = true,
-                    lockoutEnd = localLockoutEnd?.ToString("HH:mm 'ngày' dd/MM/yyyy")
-                });
-            }
-
             return Json(new { isLocked = false });
         }
-
 
         [HttpPost]
         [Route("Admin/Account/RegisterPublic")]
@@ -377,13 +321,8 @@ namespace MyMvcApp.Areas.Admin.Controllers
 
                 if (result.Succeeded)
                 {
-                    // Gán role mặc định "Staff" cho user mới đăng ký
-                    // Admin có thể thay đổi role sau trong quản lý người dùng
                     await _userManager.AddToRoleAsync(user, "Staff");
-                    
                     _logger.LogInformation("User created a new account with password: {Email}", model.Email);
-
-                    // Tự động đăng nhập sau khi đăng ký thành công
                     await _signInManager.SignInAsync(user, isPersistent: false);
                     return RedirectToAction("Index", "Home", new { area = "Admin" });
                 }
